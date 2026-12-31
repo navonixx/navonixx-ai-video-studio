@@ -8,6 +8,8 @@ import type { Cue } from "./speech.ts";
  */
 export type Placed = { scene: Scene; start: number; length: number };
 
+export type Pictures = Partial<Record<"laptop" | "phone", { width: number; height: number }>>;
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 export const luminance = (hex: string) => channels(hex).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -19,24 +21,26 @@ const a = (kind: string, at: number, d = 0.6) => `data-a="${kind}" data-at="${at
 /** A headline arrives word by word, each out of its own mask. */
 const words = (s: string, at: number, step = 0.055) => s.split(/\s+/).map((w, i) => `<span class="m"><span class="w" ${a("up", at + i * step, 0.65)}>${esc(w)}</span></span>`).join(" ");
 
-function body({ scene: s, length }: Placed, id: string) {
+function body({ scene: s, length }: Placed, id: string, pictures: Pictures) {
+  // The size is written into the page: the scroll distance must be right even before the picture has loaded.
+  const size = (k: "laptop" | "phone") => `width="${pictures[k]?.width ?? 1}" height="${pictures[k]?.height ?? 1}"`;
   switch (s.kind) {
     case "hook":
       return `<div class="mid">${s.kicker ? `<p class="kick" ${a("rise", 0.05, 0.5)}><i></i>${esc(s.kicker)}</p>` : ""}<h1>${words(s.headline, 0.15)}</h1><div class="rule" ${a("grow", 0.55, 0.8)}></div></div>`;
     case "laptop":
-      return `<div class="split wide"><h2>${words(s.headline, 0.1)}</h2><div class="stage"><div class="laptop" ${a("tilt", 0.1, 1.1)}><div class="lid"><div class="screen"><img src="assets/desktop.jpeg" alt="" data-a="pan" data-at="0.9" data-d="${Math.max(1, length - 1.3).toFixed(3)}" data-to="${s.scrollTo}"></div></div><div class="deck"></div></div></div></div>`;
+      return `<div class="split wide"><h2>${words(s.headline, 0.1)}</h2><div class="stage"><div class="laptop" ${a("tilt", 0.1, 1.1)}><div class="lid"><div class="screen"><img ${size("laptop")} src="assets/desktop.jpeg" alt="" data-a="pan" data-at="0.9" data-d="${Math.max(1, length - 1.3).toFixed(3)}" data-to="${s.scrollTo}"></div></div><div class="deck"></div></div></div></div>`;
     case "cards": {
       const step = Math.min(0.5, (length * 0.45) / s.items.length);
       return `<div class="mid"><h2>${words(s.headline, 0.05)}</h2><ul class="cards n${s.items.length}">${s.items.map((t, i) => `<li ${a("pop", 0.45 + i * step, 0.55)}><b>${String(i + 1).padStart(2, "0")}</b><span>${esc(t)}</span></li>`).join("")}</ul></div>`;
     }
     case "phone":
-      return `<div class="split"><div class="say"><h2>${words(s.headline, 0.15)}</h2>${s.body ? `<p class="lead" ${a("rise", 0.6)}>${esc(s.body)}</p>` : ""}</div><div class="stage"><div class="phone" ${a("swing", 0.05, 1.1)}><div class="screen"><img src="assets/phone.jpeg" alt="" data-a="pan" data-at="1" data-d="${Math.max(1, length - 1.4).toFixed(3)}" data-to="0.45"></div></div></div></div>`;
+      return `<div class="split"><div class="say"><h2>${words(s.headline, 0.15)}</h2>${s.body ? `<p class="lead" ${a("rise", 0.6)}>${esc(s.body)}</p>` : ""}</div><div class="stage"><div class="phone" ${a("swing", 0.05, 1.1)}><div class="screen"><img ${size("phone")} src="assets/phone.jpeg" alt="" data-a="pan" data-at="1" data-d="${Math.max(1, length - 1.4).toFixed(3)}" data-to="0.45"></div></div></div></div>`;
     case "outro":
       return `<div class="mid"><h1 id="${id}-h">${words(s.headline, 0.1)}</h1><p class="btn" ${a("pop", 0.7, 0.6)}>${esc(s.button)}</p><p class="addr" ${a("rise", 1.0)}>${esc(s.address)}</p></div>`;
   }
 }
 
-export function page(board: Storyboard, placed: Placed[], cues: Cue[], total: number) {
+export function page(board: Storyboard, placed: Placed[], cues: Cue[], total: number, pictures: Pictures = {}) {
   const [W, H] = FORMATS[board.format];
   const { background, text, accent } = board.colors;
   const tall = H > W;
@@ -72,7 +76,7 @@ h2{font-weight:650;font-size:${tall ? 96 : board.format === "square" ? 66 : 80}p
 .laptop{width:${tall ? 930 : board.format === "square" ? 860 : 980}px}
 .lid{background:#15171c;border-radius:26px 26px 0 0;padding:18px 18px 20px;box-shadow:0 0 0 2px #3a3e47 inset,0 60px 120px ${shade ? "#000a" : "#0b132b3d"}}
 .lid .screen{aspect-ratio:16/10;overflow:hidden;border-radius:10px;background:#fff}
-.screen img{display:block;width:100%;will-change:transform}
+.screen img{display:block;width:100%;height:auto;will-change:transform}
 .deck{height:24px;margin:0 -56px;border-radius:4px 4px 22px 22px;background:linear-gradient(#d9dce3,#8b909c)}
 .phone{width:${tall ? 364 : board.format === "square" ? 300 : 372}px;padding:14px;border-radius:62px;background:#15171c;box-shadow:0 0 0 2px #444954 inset,0 60px 120px ${shade ? "#000a" : "#0b132b47"}}
 .phone .screen{aspect-ratio:390/${tall ? 760 : 800};overflow:hidden;border-radius:49px;background:#fff}
@@ -86,7 +90,7 @@ h2{font-weight:650;font-size:${tall ? 96 : board.format === "square" ? 66 : 80}p
 </style></head>
 <body><div id="root" data-composition-id="main" data-start="0" data-duration="${total.toFixed(3)}" data-width="${W}" data-height="${H}" data-no-timeline>
 <div id="bg"><i data-drift="1"></i><i data-drift="-1"></i></div>
-${placed.map((p, i) => clip(`s${i}`, "scene", p.start, p.length, 2, `<div class="in">${body(p, `s${i}`)}</div>`)).join("\n")}
+${placed.map((p, i) => clip(`s${i}`, "scene", p.start, p.length, 2, `<div class="in">${body(p, `s${i}`, pictures)}</div>`)).join("\n")}
 ${cues.map((c, i) => clip(`c${i}`, "cue", c.start, c.end - c.start, 9, `<span>${esc(c.text)}</span>`)).join("\n")}
 </div>
 <script>

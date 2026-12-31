@@ -47,4 +47,10 @@ test("captions show the written text and never overlap", () => {
   assert.ok(c.at(-1)!.end <= 3.25);
   assert.match(srt(c), /^1\n00:00:00,\d{3} --> /);
 });
+test("the scroll distance doesn't depend on when a picture loads", () => {
+  const b = board({ scenes: [{ kind: "laptop", headline: "a" }, { kind: "phone", headline: "b" }] });
+  const html = page(b, place(b, [null, null]), [], 15, { laptop: { width: 1800, height: 5250 }, phone: { width: 780, height: 4800 } });
+  assert.match(html, /<img width="1800" height="5250" src="assets\/desktop/);
+  assert.match(html, /<img width="780" height="4800" src="assets\/phone/);
+});
 test("contrast", () => assert.equal(Math.round(contrast("#ffffff", "#000000")), 21));

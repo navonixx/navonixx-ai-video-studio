@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { page, type Placed } from "./compose.ts";
+import { page, type Pictures, type Placed } from "./compose.ts";
 import { need, UserError } from "./errors.ts";
 import { compose, MUSIC_RATE } from "./music.ts";
 import { captions, RATE, sentences, spokenForm, srt, synthesize, timeWords, wav, type Cue, type Word } from "./speech.ts";
@@ -53,6 +53,19 @@ async function loudness(file: string, cwd: string) {
   const end = err.slice(err.lastIndexOf("Summary:"));
   const read = (r: RegExp) => { const n = Number(r.exec(end)?.[1]); return Number.isFinite(n) ? n : -70; };
   return { lufs: read(/I:\s*(-?[\d.]+|-inf) LUFS/), peak: read(/Peak:\s*(-?[\d.]+|-inf) dBFS/) };
+}
+
+/** Width and height from a JPEG's own header. */
+export function jpegSize(b: Buffer) {
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2)) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1])) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+  throw new UserError("That picture couldn't be read");
+}
+
+/** How much the middle of the picture changes between two moments (0 to 255). */
+async function change(video: string, from: number, to: number, cwd: string) {
+  const grab = async (t: number, name: string) => { await run(FFMPEG(), ["-hide_banner", "-v", "error", "-y", "-ss", t.toFixed(2), "-i", video, "-frames:v", "1", "-vf", "crop=iw*0.8:ih*0.5,scale=160:90,format=gray", "-f", "rawvideo", name], { cwd, seconds: 30 }); return fs.readFileSync(path.join(cwd, name)); };
+  const [x, y] = await Promise.all([grab(from, `f${from}.raw`), grab(to, `t${from}.raw`)]);
+  return x.reduce((n, v, i) => n + Math.abs(v - y[i]), 0) / x.length;
 }
 
 type Spoken = { pcm: Int16Array; words: Word[] } | null;
@@ -114,11 +127,13 @@ export async function makeVideo(board: Storyboard, media: string, out: string, o
     // Picture
     fs.mkdirSync(path.join(work, "assets"));
     fs.copyFileSync(path.join(ROOT, "assets/fonts/outfit.woff2"), path.join(work, "assets/outfit.woff2"));
-    for (const [kind, file] of [["laptop", "desktop.jpeg"], ["phone", "phone.jpeg"]]) if (board.scenes.some((s) => s.kind === kind)) {
+    const pictures: Pictures = {};
+    for (const [kind, file] of [["laptop", "desktop.jpeg"], ["phone", "phone.jpeg"]] as const) if (board.scenes.some((s) => s.kind === kind)) {
       need(fs.existsSync(path.join(media, file)), `The storyboard shows a ${kind}, but there is no picture for it`);
       fs.copyFileSync(path.join(media, file), path.join(work, "assets", file));
+      pictures[kind] = jpegSize(fs.readFileSync(path.join(media, file)));
     }
-    fs.writeFileSync(path.join(work, "index.html"), page(board, placed, board.subtitles ? cues : [], total));
+    fs.writeFileSync(path.join(work, "index.html"), page(board, placed, board.subtitles ? cues : [], total, pictures));
     onProgress(10, "Drawing the scenes");
     const picture = run(process.execPath, [CLI, "render", work, "-o", path.join(work, "picture.mp4"), "-f", String(FPS), "-q", "looks", "--refuse-outside-files", "--no-best-effort", "-w", process.env.RENDER_WORKERS ?? "2"], {
       cwd: work, seconds: 540,
@@ -182,6 +197,14 @@ export async function makeVideo(board: Storyboard, media: string, out: string, o
       { name: "Length", ok: Math.abs(Number(info.format.duration) - total) < 0.1, value: `${info.format.duration}s` },
       ...(level ? [{ name: "Loudness", ok: Math.abs(level.lufs - LOUD) < 2, value: `${level.lufs} LUFS` }, { name: "No clipping", ok: level.peak <= -0.5, value: `${level.peak} dBTP` }] : []),
     ];
+    for (const p of placed) if ((p.scene.kind === "laptop" && p.scene.scrollTo >= 0.1) || p.scene.kind === "phone") {
+      const kind = p.scene.kind;
+      const screen = kind === "laptop" ? 16 / 10 : 390 / 800;
+      // A page that fits the screen has nothing to scroll.
+      if (pictures[kind]!.height * screen < pictures[kind]!.width * 1.3) continue;
+      const moved = await change(video, p.start + 1.2, p.start + p.length - 0.3, work);
+      checks.push({ name: `Website scrolls (${kind})`, ok: moved > 5, value: moved.toFixed(1) });
+    }
     lap("finish");
     const bad = checks.filter((c) => !c.ok);
     need(!bad.length, `The finished video didn't pass: ${bad.map((c) => `${c.name} (${c.value})`).join(", ")}`);
