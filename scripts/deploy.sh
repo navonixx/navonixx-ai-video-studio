@@ -12,7 +12,8 @@ BUCKET="${BUCKET:-$PROJECT_ID-video-studio}"
 WEB="$NAME-web@$PROJECT_ID.iam.gserviceaccount.com"
 WORKER="$NAME-worker@$PROJECT_ID.iam.gserviceaccount.com"
 REPO="$REGION-docker.pkg.dev/$PROJECT_ID/$NAME"
-TAG="$(date -u +%Y%m%d-%H%M%S)"
+BUILT="${TAG:-}" # TAG=<earlier build> puts that build live again without building
+TAG="${TAG:-$(date -u +%Y%m%d-%H%M%S)}"
 cd "$(dirname "$0")/.."
 say() { printf '\n== %s\n' "$*"; }
 gc() { "${GCLOUD:-gcloud}" --project "$PROJECT_ID" --quiet "$@"; }
@@ -55,7 +56,7 @@ store video-studio-session-key STUDIO_SESSION_KEY
 store video-studio-signing-key SITE_SIGNING_KEY
 
 say "5/6 Building and deploying (several minutes)"
-gc builds submit . --config=cloudbuild.yaml --substitutions="_REPO=$REPO,_TAG=$TAG" --suppress-logs
+[ -n "$BUILT" ] || gc builds submit . --config=cloudbuild.yaml --substitutions="_REPO=$REPO,_TAG=$TAG" --suppress-logs
 SHARED="FIRESTORE_DATABASE=$DB,MEDIA_BUCKET=$BUCKET,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,VIDEOS_PER_DAY=${VIDEOS_PER_DAY:-20},VIDEOS_PER_MONTH=${VIDEOS_PER_MONTH:-300},AI_DAILY_USD=${AI_DAILY_USD:-1},AI_STOP=${AI_STOP:-0}"
 gc run jobs deploy "$JOB" --image="$REPO/worker:$TAG" --region="$REGION" --service-account="$WORKER" --cpu=4 --memory=8Gi \
   --task-timeout=15m --max-retries=0 --tasks=1 --set-env-vars="$SHARED,RENDER_WORKERS=${RENDER_WORKERS:-3}"
