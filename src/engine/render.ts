@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { page, type Pictures, type Placed } from "./compose.ts";
-import { need, UserError } from "./errors.ts";
+import { need, TooLong, UserError } from "./errors.ts";
 import { compose, MUSIC_RATE } from "./music.ts";
 import { captions, RATE, sentences, spokenForm, srt, synthesize, timeWords, wav, type Cue, type Word } from "./speech.ts";
 import { FORMATS, FPS, type Storyboard } from "./storyboard.ts";
@@ -100,7 +100,7 @@ export function place(board: Storyboard, spoken: (number | null)[]): Placed[] {
   const frames = board.duration * FPS;
   const min = board.scenes.map((s, i) => Math.ceil(Math.max(READ[s.kind], spoken[i] === null ? 0 : LEAD + spoken[i] + TAIL) * FPS));
   const sum = min.reduce((x, y) => x + y, 0);
-  need(sum <= frames, `The narration needs ${(sum / FPS).toFixed(1)} seconds but the video is ${board.duration} seconds long. Shorten the text or choose a longer video.`);
+  if (sum > frames) throw new TooLong(`The narration needs ${(sum / FPS).toFixed(1)} seconds but the video is ${board.duration} seconds long. Shorten the text or choose a longer video.`);
   const lengths = min.map((m) => m + Math.floor(((frames - sum) * m) / sum));
   lengths[lengths.length - 1] += frames - lengths.reduce((x, y) => x + y, 0);
   let at = 0;

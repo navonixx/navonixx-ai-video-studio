@@ -27,22 +27,32 @@ So there is little code to convert. We reuse its method and Hyperframes, and bui
 
 On a 4-core Windows PC, with the live navonixx.com as the source: reading the site takes about 5 seconds, a 20-second Full HD video about 1 minute. See `report.json` next to each video.
 
-## Cost of one 20-second video (estimate, not billed yet)
+## Gemini, measured
+
+| Model | Result on the same website |
+| --- | --- |
+| 3.5 Flash (chosen for writing) | Good text; about 5 seconds with a fact check |
+| 3.8 Flash | Good text, cheaper output, but took 52 and 92 seconds in two runs |
+| 3.5 Flash-Lite (chosen for the fact check) | Fast and cheapest, flatter text |
+
+All three made up claims at times ("24/7", "fast", "high-performing"). So every draft passes fixed rules (numbers, big claims, order, length) and then a second model that compares it with the source; at most two corrections, then an error. Models are never asked for decimal numbers: one got stuck writing zeros.
+
+## Cost of one 20-second video (list prices; not compared with a bill yet)
 
 | Part | Basis | US$ |
 | --- | --- | --- |
-| Voice | 237 characters measured, $30 per million; first million a month is free | 0.007 |
+| Voice | About 190 to 240 characters measured, $30 per million; first million a month is free | 0.007 |
 | Drawing | Assumes 4 vCPU and 8 GiB for 120 s on Cloud Run Jobs ($0.000018 and $0.000002 per second); 240,000 vCPU-seconds a month are free | 0.011 |
-| Gemini | Assumes 15,000 tokens in and 4,000 out on 3.5 Flash-Lite ($0.30 and $2.50 per million) | 0.015 |
+| Gemini | Measured: 0.009 to 0.025, depending on corrections | 0.015 |
 | **Total** | | **about 0.03** |
 
-The last two rows must be replaced by measurements in phases 3 and 8. Singapore is a Tier 2 region, so drawing may cost more there.
+The drawing row must be replaced by a measurement in phase 8. Singapore is a Tier 2 region, so drawing may cost more there.
 
 ## Phases
 
-1. **Audit** - done, except what needs access to Google Cloud: remaining credit, its end date, enabled services.
+1. **Audit** - done, except the remaining credit and its end date, which only the billing page shows.
 2. **Proof of concept** - done: website in, checked MP4, SRT and thumbnail out, in three formats.
-3. **Gemini** - storyboard from the site facts, with the same checks. Needs access to Vertex AI.
+3. **Gemini** - done: websites, public repositories and plain descriptions become checked storyboards, captions and hashtags.
 4. **Voice** - mostly done early; preview and script editing come with the app.
 5. **App** - Next.js, Firestore, sign-in, roles, projects, render queue.
 6. **Editor** - timeline, templates, brand kits, single-scene changes, uploads.
