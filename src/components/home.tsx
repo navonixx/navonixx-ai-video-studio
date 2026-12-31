@@ -81,6 +81,7 @@ function New() {
   const [kind, setKind] = useState<"link" | "text">("link");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const wishes = <div><label className="label" htmlFor="instructions">Wishes (optional)</label><input id="instructions" name="instructions" maxLength={600} placeholder="Focus on the free plan. Friendly tone." className="field" /></div>;
   return (
     <form ref={form} className="card grid gap-6 p-5 md:p-7" onSubmit={async (e) => {
       e.preventDefault();
@@ -117,8 +118,9 @@ function New() {
         <fieldset><legend className="label">Shape</legend><div className="grid grid-cols-3 gap-2">{SHAPES.map(([v, t, box], i) => <label key={v} className="pick"><input type="radio" name="format" value={v} defaultChecked={!i} /><span className="grid h-8 place-items-center"><span className={`rounded border-2 border-current ${box}`} /></span>{t}</label>)}</div></fieldset>
         <fieldset><legend className="label">Length in seconds</legend><div className="grid grid-cols-4 gap-2">{[15, 20, 30, 60].map((n) => <label key={n} className="pick h-[70px]"><input type="radio" name="duration" value={n} defaultChecked={n === 20} />{n}</label>)}</div></fieldset>
         <div><label className="label" htmlFor="voice">Voice</label><select id="voice" name="voice" defaultValue="navonixx" className="field">{(owner ? Object.entries(BRAND_VOICES).map(([k, v]) => [k, v.name]) : PUBLIC_VOICES).map(([k, name]) => <option key={k} value={k}>{name}</option>)}<option value="">No voice, music only</option></select></div>
+        {!owner && wishes}
       </div>
-      <div><label className="label" htmlFor="instructions">Wishes (optional)</label><input id="instructions" name="instructions" maxLength={600} placeholder="Focus on the free plan. Friendly tone." className="field" /></div>
+      {owner && wishes}
       {error && <p role="alert" className="rounded-xl bg-bad-soft p-3 text-bad">{error}</p>}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <button className="btn btn-main min-h-12 px-7 text-lg" disabled={sending}>{sending ? "Starting…" : owner ? "Make video" : "Make my free video"}</button>
