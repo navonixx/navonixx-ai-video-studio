@@ -56,7 +56,7 @@ The drawing row must be replaced by a measurement in phase 8. Singapore is a Tie
 2. **Proof of concept** - done: website in, checked MP4, SRT and thumbnail out, in three formats.
 3. **Gemini** - done: websites, public repositories and plain descriptions become checked storyboards, captions and hashtags.
 4. **Voice** - mostly done early; preview and script editing come with the app.
-5. **App** - first version live for the owner: sign-in, videos with live progress, downloads, script editing, limits, usage. Still to do: sign-up, roles, projects.
+5. **App** - first version live for the owner: sign-in, videos with live progress, downloads, script editing, limits, usage. Public since 2026-12-31: one free video without an email, 1 a month with an email, 3 a month for subscribers. Still to do: subscriptions, projects.
 6. **Editor** - timeline, templates, brand kits, single-scene changes, uploads.
 7. **Connections** - Social Studio (drafts; explicitly chosen accounts only), newsletter, REST API, MCP server.
 8. **Hardening** - load, cost and security tests, limits, emergency stop.

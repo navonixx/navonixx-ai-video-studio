@@ -2,7 +2,7 @@
 
 Turns a website into a short promotional video with a brand voice, music, subtitles and a thumbnail.
 
-**Status: first live version, for the owner only.** Sign in, give it a website, a public GitHub repository or a description, and it writes, speaks and draws the video. Then edit the script and make it again. Public sign-up, connections to other tools and an API come later. See [docs/PLAN.md](docs/PLAN.md).
+**Status: live as a free public tool.** Anyone can turn a website, a public GitHub repository or a description into a video and watch it without signing up. To download it they add an email and confirm it with a code; subscribers to the email list get more free videos. The owner signs in at `/login` and sees all videos, the funnel and the people. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Try it
 
@@ -23,7 +23,7 @@ npm run dev       # http://localhost:3300, sign in with STUDIO_ADMIN_PASSWORD
 PROJECT_ID=my-project DOMAIN=promo.example.com bash scripts/deploy.sh
 ```
 
-On your computer it stores everything in `.data/`. On Google Cloud it uses its own Firestore database, a private bucket and a Cloud Run job that makes one video and stops. `scripts/try.ts` uses a running app the way a person does, including a real video.
+On your computer it stores everything in `.data/`. On Google Cloud it uses its own Firestore database, a private bucket and a Cloud Run job that makes one video and stops. `scripts/try.ts` uses a running app as the owner, `scripts/funnel.ts` a local one as a visitor; both make a real video.
 
 Limits (`VIDEOS_PER_DAY`, `VIDEOS_PER_MONTH`, `AI_DAILY_USD`) are counted in the database and refuse work when reached. `AI_STOP=1` stops all new videos.
 
@@ -52,4 +52,7 @@ npm test          # needs .env.local; draws two tiny videos and asks Gemini a fe
 | `src/worker.ts` | Makes one video from its database entry, then stops |
 | `src/lib/videos.ts` | What may be asked for, limits, starting and deleting |
 | `src/lib/store.ts`, `files.ts`, `runner.ts` | Database, private files and job start: Google Cloud or your computer |
-| `src/lib/auth.ts` | Owner sign-in |
+| `src/lib/auth.ts` | Who is asking: owner (password), person (confirmed email) or visitor (cookie) |
+| `src/lib/people.ts` | Free videos for each person, sign-in codes, subscribing |
+| `src/lib/stats.ts` | Daily totals of the funnel; no addresses stored |
+| `src/lib/site-mail.ts` | Signed requests to navonixx.com, which sends the emails and keeps the list |
