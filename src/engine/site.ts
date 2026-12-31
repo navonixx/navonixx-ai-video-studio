@@ -83,11 +83,18 @@ export async function captureSite(raw: string, dir: string): Promise<SiteFacts> 
           if (solid(c) && Math.max(r, g, b) - Math.min(r, g, b) > 70) count[hex(c)] = (count[hex(c)] ?? 0) + (c === s.backgroundColor ? 5 : 1);
         }
       }
-      const back = [document.body, document.documentElement].map((e) => getComputedStyle(e).backgroundColor).find(solid) ?? "#ffffff";
+      // What a visitor sees behind the first screen: often a wrapper's colour, not the one set on <body>.
+      const votes: Record<string, number> = {};
+      for (let x = 0.05; x < 1; x += 0.15) for (let y = 0.15; y < 1; y += 0.14) {
+        const c = document.elementsFromPoint(innerWidth * x, innerHeight * y).map((e) => getComputedStyle(e).backgroundColor).find(solid) ?? "#ffffff";
+        votes[hex(c)] = (votes[hex(c)] ?? 0) + 1;
+      }
+      const back = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+      const title = [...document.querySelectorAll("h1,h2")].find(seen) ?? document.body;
       return {
         title: tidy(document.title, 160), description: tidy(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content, 400),
         headings: list("h1,h2,h3", 24, 120), actions: list("a[class*=btn],a[class*=button],button", 12, 40), text: tidy(document.body.innerText, 6000),
-        colors: { background: hex(back), text: hex(getComputedStyle(document.body).color), accent: Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null },
+        colors: { background: hex(back), text: hex(getComputedStyle(title).color), accent: Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null },
         fonts: [...new Set(["h1", "body"].map((q) => document.querySelector(q)).filter((e) => e !== null).map((e) => tidy(getComputedStyle(e).fontFamily, 80)))],
       };
     });

@@ -80,7 +80,7 @@ h2{font-weight:650;font-size:${tall ? 96 : board.format === "square" ? 66 : 80}p
 .deck{height:24px;margin:0 -56px;border-radius:4px 4px 22px 22px;background:linear-gradient(#d9dce3,#8b909c)}
 .phone{width:${tall ? 364 : board.format === "square" ? 300 : 372}px;padding:14px;border-radius:62px;background:#15171c;box-shadow:0 0 0 2px #444954 inset,0 60px 120px ${shade ? "#000a" : "#0b132b47"}}
 .phone .screen{aspect-ratio:390/${tall ? 760 : 800};overflow:hidden;border-radius:49px;background:#fff}
-.cards{list-style:none;display:grid;gap:${tall ? 24 : 28}px;width:100%;grid-template-columns:repeat(${W > H ? 3 : tall ? 1 : 2},1fr);text-align:left}${W > H ? ".cards.n2,.cards.n4{grid-template-columns:1fr 1fr}" : ""}
+.cards{list-style:none;display:grid;gap:${tall ? 24 : 28}px;width:100%;grid-template-columns:repeat(${W > H ? 3 : tall ? 1 : 2},1fr);text-align:left}${W > H ? ".cards.n2,.cards.n4{grid-template-columns:1fr 1fr}" : tall ? "" : ".cards li:last-child:nth-child(odd){grid-column:span 2}"}
 .cards li{display:flex;${tall ? "align-items:center;" : "flex-direction:column;"}gap:${tall ? 30 : 16}px;padding:${tall ? "32px 38px" : "34px 38px"};border-radius:28px;background:${shade ? "#ffffff14" : "#ffffff"};box-shadow:0 0 0 2px ${shade ? "#ffffff24" : "#0b132b14"} inset${shade ? "" : ",0 24px 60px #0b132b14"}}
 .cards b{font-size:30px;font-weight:700;color:${contrast(accent, shade ? background : "#ffffff") >= 4.5 ? accent : text}}.cards span{font-size:${tall ? 50 : 44}px;font-weight:600;letter-spacing:-.015em;line-height:1.12}
 .btn{align-self:${tall ? "flex-start" : "center"};padding:30px 64px;border-radius:99px;background:${accent};color:${readableOn(accent)};font-size:${tall ? 54 : 48}px;font-weight:650}
