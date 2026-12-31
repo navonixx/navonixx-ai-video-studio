@@ -2,7 +2,7 @@
 
 Turns a website into a short promotional video with a brand voice, music, subtitles and a thumbnail.
 
-**Status: proof of concept.** The engine works from the command line. Give it a website or a public GitHub repository and it writes, speaks and draws the video. There is no web app yet. See [docs/PLAN.md](docs/PLAN.md).
+**Status: first live version, for the owner only.** Sign in, give it a website, a public GitHub repository or a description, and it writes, speaks and draws the video. Then edit the script and make it again. Public sign-up, connections to other tools and an API come later. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Try it
 
@@ -15,6 +15,17 @@ node --env-file=.env.local scripts/create.ts https://www.navonixx.com output/fir
 ```
 
 Results: `video.mp4`, `subtitles.srt`, `thumbnail.jpg`, `caption.txt`, `storyboard.json`, and `report.json` with the checks and the cost. The steps also run one by one: `analyze.ts` (read a site), `write.ts` (storyboard), `make.ts` (video from a storyboard, also a handwritten one).
+
+## The web app
+
+```bash
+npm run dev       # http://localhost:3300, sign in with STUDIO_ADMIN_PASSWORD
+PROJECT_ID=my-project DOMAIN=promo.example.com bash scripts/deploy.sh
+```
+
+On your computer it stores everything in `.data/`. On Google Cloud it uses its own Firestore database, a private bucket and a Cloud Run job that makes one video and stops. `scripts/try.ts` uses a running app the way a person does, including a real video.
+
+Limits (`VIDEOS_PER_DAY`, `VIDEOS_PER_MONTH`, `AI_DAILY_USD`) are counted in the database and refuse work when reached. `AI_STOP=1` stops all new videos.
 
 ## Test
 
@@ -38,3 +49,7 @@ npm test          # needs .env.local; draws two tiny videos and asks Gemini a fe
 | `src/engine/music.ts` | Original music |
 | `src/engine/compose.ts` | Storyboard to animated HTML |
 | `src/engine/render.ts` | Draws, mixes, ducks the music, measures the result |
+| `src/worker.ts` | Makes one video from its database entry, then stops |
+| `src/lib/videos.ts` | What may be asked for, limits, starting and deleting |
+| `src/lib/store.ts`, `files.ts`, `runner.ts` | Database, private files and job start: Google Cloud or your computer |
+| `src/lib/auth.ts` | Owner sign-in |

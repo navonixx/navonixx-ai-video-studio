@@ -1,0 +1,6 @@
+steps:
+  - { id: web, name: gcr.io/cloud-builders/docker, waitFor: ["-"], args: [build, --target, web, -t, "$_REPO/web:$_TAG", .] }
+  - { id: worker, name: gcr.io/cloud-builders/docker, waitFor: ["-"], args: [build, --target, worker, -t, "$_REPO/worker:$_TAG", .] }
+images: ["$_REPO/web:$_TAG", "$_REPO/worker:$_TAG"]
+timeout: 1800s
+options: { logging: CLOUD_LOGGING_ONLY }

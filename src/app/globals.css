@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* The colours of navonixx.com */
+:root {
+  --page: #f5f6f9; --card: #ffffff; --ink: #091533; --muted: #56607a; --line: #dbe0ea; --brand: #0055ea; --brand-strong: #0043b8; --brand-soft: #e6eeff; --on-brand: #ffffff;
+  --good: #17713a; --good-soft: #e2f4e8; --bad: #bd0a1c; --bad-soft: #fdeaec; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #070b16; --card: #101728; --ink: #eef2fb; --muted: #a3aec6; --line: #27324b; --brand: #6f9dff; --brand-strong: #94b6ff; --brand-soft: #17274c; --on-brand: #050a18;
+    --good: #62d68f; --good-soft: #12301f; --bad: #ff8a83; --bad-soft: #3c1719; color-scheme: dark;
+  }
+}
+@theme inline {
+  --color-page: var(--page); --color-card: var(--card); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
+  --color-brand: var(--brand); --color-brand-strong: var(--brand-strong); --color-brand-soft: var(--brand-soft); --color-on-brand: var(--on-brand);
+  --color-good: var(--good); --color-good-soft: var(--good-soft); --color-bad: var(--bad); --color-bad-soft: var(--bad-soft);
+  --font-sans: var(--outfit), system-ui, sans-serif;
+}
+body { background: var(--page); color: var(--ink); font-family: var(--font-sans); }
+button, select, summary, input[type="checkbox"], input[type="radio"], input[type="color"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@layer base { .grid > * { min-width: 0; } }
+@utility card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+@utility field { width: 100%; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; &::placeholder { color: var(--muted); } }
+@utility btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 7px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 500; white-space: nowrap; &:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); } }
+@utility btn-main { background: var(--brand); border-color: var(--brand); color: var(--on-brand); &:hover:not(:disabled) { background: var(--brand-strong); color: var(--on-brand); } }
+@utility label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+@utility hint { font-size: 14px; color: var(--muted); }
+/* Radio buttons drawn as choices; the real input stays for the keyboard. */
+@utility pick { position: relative; display: grid; place-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; font-size: 15px; font-weight: 500; &:has(:checked) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); } &:has(:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; } & input { position: absolute; inset: 0; opacity: 0; } }

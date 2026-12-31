@@ -1,4 +1,5 @@
 import { need, UserError } from "./errors.ts";
+import { googleToken, payer } from "./google.ts";
 
 export const RATE = 24_000;
 export type Word = { text: string; start: number; end: number; stop?: boolean };
@@ -7,10 +8,10 @@ export type Cue = { start: number; end: number; text: string };
 /** One sentence in exactly this voice, as 16-bit mono samples. */
 export async function synthesize(text: string, voice: string): Promise<Int16Array> {
   const key = process.env.GOOGLE_TTS_API_KEY;
-  need(key, "Google voice isn't connected: GOOGLE_TTS_API_KEY is missing");
+  const access: Record<string, string> = key ? { "X-Goog-Api-Key": key } : { Authorization: `Bearer ${await googleToken()}`, ...payer() };
   for (let attempt = 1; ; attempt++) {
     const r = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
-      method: "POST", headers: { "X-Goog-Api-Key": key, "Content-Type": "application/json" }, signal: AbortSignal.timeout(60_000),
+      method: "POST", headers: { ...access, "Content-Type": "application/json" }, signal: AbortSignal.timeout(60_000),
       body: JSON.stringify({ input: { text }, voice: { languageCode: "en-US", name: voice }, audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: RATE } }),
     });
     if (r.ok) {

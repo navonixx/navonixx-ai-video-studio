@@ -31,11 +31,13 @@ On a 4-core Windows PC, with the live navonixx.com as the source: reading the si
 
 | Model | Result on the same website |
 | --- | --- |
-| 3.5 Flash (chosen for writing) | Good text; about 5 seconds with a fact check |
+| 3.5 Flash (chosen for writing and the fact check) | Good text; about 5 seconds with a fact check |
 | 3.8 Flash | Good text, cheaper output, but took 52 and 92 seconds in two runs |
-| 3.5 Flash-Lite (chosen for the fact check) | Fast and cheapest, flatter text |
+| 3.5 Flash-Lite | Fast and cheapest, flatter text |
 
-All three made up claims at times ("24/7", "fast", "high-performing"). So every draft passes fixed rules (numbers, big claims, order, length) and then a second model that compares it with the source; at most two corrections, then an error. Models are never asked for decimal numbers: one got stuck writing zeros.
+All three made up claims at times ("24/7", "fast", "high-performing"). So every draft passes fixed rules (numbers, big claims, order, length) and then a second look that compares it with the source; at most three corrections, then an error. Models are never asked for decimal numbers: one got stuck writing zeros.
+
+The second look first used 3.5 Flash-Lite. It compared words instead of meaning: about half of the scripts for one website were refused, for things like "Need a stronger online presence?". With 3.5 Flash and clearer rules 10 of 10 scripts passed, in one or two tries, for about $0.019 each. A test plants seven false claims that must be caught and three honest lines that must pass.
 
 ## Cost of one 20-second video (list prices; not compared with a bill yet)
 
@@ -43,7 +45,7 @@ All three made up claims at times ("24/7", "fast", "high-performing"). So every 
 | --- | --- | --- |
 | Voice | About 190 to 240 characters measured, $30 per million; first million a month is free | 0.007 |
 | Drawing | Assumes 4 vCPU and 8 GiB for 120 s on Cloud Run Jobs ($0.000018 and $0.000002 per second); 240,000 vCPU-seconds a month are free | 0.011 |
-| Gemini | Measured: 0.009 to 0.025, depending on corrections | 0.015 |
+| Gemini | Measured: 0.009 to 0.033, depending on corrections | 0.019 |
 | **Total** | | **about 0.03** |
 
 The drawing row must be replaced by a measurement in phase 8. Singapore is a Tier 2 region, so drawing may cost more there.
@@ -54,12 +56,12 @@ The drawing row must be replaced by a measurement in phase 8. Singapore is a Tie
 2. **Proof of concept** - done: website in, checked MP4, SRT and thumbnail out, in three formats.
 3. **Gemini** - done: websites, public repositories and plain descriptions become checked storyboards, captions and hashtags.
 4. **Voice** - mostly done early; preview and script editing come with the app.
-5. **App** - Next.js, Firestore, sign-in, roles, projects, render queue.
+5. **App** - first version live for the owner: sign-in, videos with live progress, downloads, script editing, limits, usage. Still to do: sign-up, roles, projects.
 6. **Editor** - timeline, templates, brand kits, single-scene changes, uploads.
 7. **Connections** - Social Studio (drafts; explicitly chosen accounts only), newsletter, REST API, MCP server.
 8. **Hardening** - load, cost and security tests, limits, emergency stop.
-9. **Deployment** - after approval.
+9. **Deployment** - first version live; `scripts/deploy.sh`. Subscriptions come later.
 
-## Deployment idea
+## Deployment
 
-Cloud Run for the app, Cloud Run Jobs for drawing (no public address, own service account that can only read its job and write its result), Cloud Storage with signed links and automatic clean-up, Cloud Tasks for the queue. Hard daily and monthly limits live in the app because budget alerts don't stop spending. On Linux containers Chrome's sandbox needs a check before any stranger's input is drawn.
+Cloud Run for the app, Cloud Run Jobs for drawing (no public address, own service account that can only read its job and write its result), Cloud Storage with signed links, Hard daily and monthly limits live in the app because budget alerts don't stop spending.

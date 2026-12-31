@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { GoogleAuth } from "google-auth-library";
 import { z } from "zod";
 import { need, UserError } from "./errors.ts";
+import { googleToken, payer } from "./google.ts";
 
 /** US$ per million tokens [in, out], Vertex AI list prices for standard global use, read 31 December 2026 (3.8 Flash: from 1 January 2027). */
 const PRICE = { "gemini-3.5-flash-lite": [0.3, 2.5], "gemini-3.5-flash": [1.5, 9], "gemini-3.7-flash": [1.5, 7.5], "gemini-3.8-flash": [1.5, 7.5] } as const;
@@ -20,13 +20,19 @@ const DATA = () => process.env.DATA_DIR || "output/data";
 /** A storyboard needs about 500. A model that runs away stops here. */
 const MAX_OUT = 3000;
 
-/** What was spent today. On one computer a file is enough; the web app will keep this in the database. */
+/** What was spent today: in a file for the command line; the web app puts its database here with useLedger. */
 const ledger = () => path.join(DATA(), `spend-${new Date().toISOString().slice(0, 10)}.json`);
 const spent = (): number => { try { return JSON.parse(fs.readFileSync(ledger(), "utf8")).usd; } catch { return 0; } };
-export function book(usd: number) {
+type Ledger = (usd: number) => Promise<void> | void;
+let ledgerOf: Ledger = fileLedger;
+export const useLedger = (l: Ledger) => { ledgerOf = l; };
+export async function book(usd: number) {
+  need(usd <= 0 || process.env.AI_STOP !== "1", "AI generation is switched off by the emergency stop");
+  await ledgerOf(usd);
+}
+function fileLedger(usd: number) {
   const next = spent() + usd;
   const limit = Number(process.env.AI_DAILY_USD || 1);
-  need(process.env.AI_STOP !== "1", "AI generation is switched off by the emergency stop");
   need(usd <= 0 || next <= limit, `Today's AI limit of $${limit} is reached`);
   fs.mkdirSync(DATA(), { recursive: true });
   fs.writeFileSync(ledger(), JSON.stringify({ usd: Math.max(0, next) }));
@@ -35,7 +41,6 @@ export function book(usd: number) {
 /** Gemini understands anyOf and enum where zod writes oneOf and const. */
 export const jsonSchema = (s: z.ZodType) => JSON.parse(JSON.stringify(z.toJSONSchema(s, { io: "input" }), (k, v) => (k === "$schema" ? undefined : v && typeof v === "object" && !Array.isArray(v) && "const" in v ? { type: typeof v.const, enum: [v.const] } : v)).replaceAll('"oneOf"', '"anyOf"'));
 
-let auth: GoogleAuth | undefined;
 export type Answer = { data: unknown; usd: number; model: Model; cached: boolean; tokens: [number, number] };
 
 /** One question, one JSON answer. Never loops by itself: a dropped connection is tried once more, nothing else is. */
@@ -45,19 +50,18 @@ export async function ask(o: { model: Model; system: string; user: string; schem
   const cache = path.join(DATA(), "answers", `${key}.json`);
   if (!o.fresh && fs.existsSync(cache)) return { ...JSON.parse(fs.readFileSync(cache, "utf8")), usd: 0, cached: true };
 
-  auth ??= new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" });
   const project = process.env.GOOGLE_CLOUD_PROJECT;
   need(project, "GOOGLE_CLOUD_PROJECT is missing");
-  const token = await auth.getAccessToken().catch(() => null);
-  need(token, "Google Cloud isn't signed in on this computer");
+  const token = await googleToken().catch(() => null);
+  need(token, "Google Cloud isn't signed in");
   // The highest possible price is booked first and corrected afterwards, so parallel jobs can't slip past the limit.
   const worst = cost(o.model, (o.system.length + o.user.length + JSON.stringify(schema).length) / 2, MAX_OUT);
-  book(worst);
+  await book(worst);
   let real = 0;
   try {
     for (let attempt = 1; ; attempt++) {
       const r = await fetch(`https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${o.model}:generateContent`, {
-        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "x-goog-user-project": project }, signal: AbortSignal.timeout(90_000),
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...payer() }, signal: AbortSignal.timeout(90_000),
         body: JSON.stringify({ systemInstruction: { parts: [{ text: o.system }] }, contents: [{ role: "user", parts: [{ text: o.user }] }], generationConfig: { maxOutputTokens: MAX_OUT, responseMimeType: "application/json", responseJsonSchema: schema, thinkingConfig: { thinkingLevel: "low" } } }),
       });
       if (!r.ok) {
@@ -81,6 +85,6 @@ export async function ask(o: { model: Model; system: string; user: string; schem
       return answer;
     }
   } finally {
-    book(real - worst);
+    await book(real - worst);
   }
 }

@@ -6,3 +6,6 @@ output/
 .next/
 *.log
 .tooling/
+.data/
+next-env.d.ts
+*.tsbuildinfo
