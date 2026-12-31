@@ -1,18 +1,21 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
-import { need } from "../../../../../engine/errors.ts";
+import { need, NeedEmail } from "../../../../../engine/errors.ts";
 import { hasBucket, localFile, signed, TYPES, type FileName } from "../../../../../lib/files.ts";
-import { signedIn } from "../../../../../lib/http.ts";
+import { handle } from "../../../../../lib/http.ts";
+import { bump } from "../../../../../lib/stats.ts";
 import { video } from "../../../../../lib/videos.ts";
 
 export const GET = (req: Request, { params }: { params: Promise<{ id: string; file: string }> }) =>
-  signedIn(req, async () => {
+  handle(req, async (w) => {
     const { id, file } = await params;
-    const v = await video(id);
+    const v = await video(id, w);
     need(Object.hasOwn(TYPES, file) && v.version > 0, "No such file");
     const name = file as FileName;
     const title = (v.board?.title ?? "video").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "video";
     const as = new URL(req.url).searchParams.has("download") ? `${title}-${v.request.format}.${name.split(".").at(-1)}` : undefined;
+    if (as && w?.kind === "visitor") throw new NeedEmail("Add your email to download your video.");
+    if (as && name === "video.mp4" && w?.kind === "user") await bump({ downloads: 1 });
     if (hasBucket()) return new Response(null, { status: 302, headers: { Location: await signed(id, name, as), "Cache-Control": "private, max-age=3000" } });
     const path = localFile(id, name);
     need(fs.existsSync(path), "No such file");

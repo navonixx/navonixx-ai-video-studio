@@ -14,8 +14,7 @@ try {
   const shot = (n: string) => p.screenshot({ path: path.join(out, `${n}.png`) as `${string}.png`, fullPage: true });
   const noCookie = await fetch(`${base}/api/videos`);
   log("API without sign-in:", noCookie.status);
-  await p.goto(base, { waitUntil: "networkidle0" });
-  log("signed-out visitor lands on", new URL(p.url()).pathname);
+  await p.goto(`${base}/login`, { waitUntil: "networkidle0" });
   await shot("login");
   const type = async (sel: string, text: string) => { await p.click(sel, { count: 3 }); await p.type(sel, text); };
   await type("#password", "wrong-password-1");

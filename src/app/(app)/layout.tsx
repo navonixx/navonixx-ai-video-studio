@@ -1,9 +1,8 @@
-import { redirect } from "next/navigation";
 import { Shell } from "../../components/shell.tsx";
-import { isSignedIn } from "../../lib/auth.ts";
+import { who } from "../../lib/auth.ts";
+import { me } from "../../lib/me.ts";
 
 export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  if (!(await isSignedIn())) redirect("/login");
-  return <Shell>{children}</Shell>;
+  return <Shell first={await me(await who())}>{children}</Shell>;
 }

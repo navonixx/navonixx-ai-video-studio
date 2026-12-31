@@ -20,7 +20,7 @@ export function LoginForm() {
       }}>
         <div className="flex items-center gap-3">
           <Image src={mark} alt="" width={44} height={44} unoptimized className="rounded-full" />
-          <h1 className="text-xl font-semibold tracking-tight">Navonixx AI Video Studio</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Owner sign-in</h1>
         </div>
         <input type="text" name="username" value="admin" autoComplete="username" readOnly hidden />
         <div>

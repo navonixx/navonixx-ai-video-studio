@@ -52,6 +52,7 @@ store() { # secret name, name in .env.local
 }
 store video-studio-admin-password STUDIO_ADMIN_PASSWORD
 store video-studio-session-key STUDIO_SESSION_KEY
+store video-studio-signing-key SITE_SIGNING_KEY
 
 say "5/6 Building and deploying (several minutes)"
 gc builds submit . --config=cloudbuild.yaml --substitutions="_REPO=$REPO,_TAG=$TAG" --suppress-logs
@@ -61,8 +62,8 @@ gc run jobs deploy "$JOB" --image="$REPO/worker:$TAG" --region="$REGION" --servi
 gc run jobs add-iam-policy-binding "$JOB" --region="$REGION" --member="serviceAccount:$WEB" --role=roles/run.jobsExecutorWithOverrides >/dev/null
 gc run deploy "$NAME" --image="$REPO/web:$TAG" --region="$REGION" --service-account="$WEB" --allow-unauthenticated \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=2 --timeout=60 \
-  --set-env-vars="$SHARED,RENDER_JOB=projects/$PROJECT_ID/locations/$REGION/jobs/$JOB" \
-  --set-secrets="STUDIO_ADMIN_PASSWORD=video-studio-admin-password:latest,STUDIO_SESSION_KEY=video-studio-session-key:latest"
+  --set-env-vars="$SHARED,RENDER_JOB=projects/$PROJECT_ID/locations/$REGION/jobs/$JOB,APP_URL=https://$DOMAIN" \
+  --set-secrets="STUDIO_ADMIN_PASSWORD=video-studio-admin-password:latest,STUDIO_SESSION_KEY=video-studio-session-key:latest,SITE_SIGNING_KEY=video-studio-signing-key:latest"
 
 say "6/6 Domain"
 curl -sS -o .data/domain.json -w 'domain mapping: %{http_code} (409 = already there)\n' -X POST -H "Authorization: Bearer $(gc auth print-access-token)" -H 'Content-Type: application/json' \

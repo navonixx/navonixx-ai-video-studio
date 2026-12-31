@@ -9,6 +9,6 @@ const config: NextConfig = {
   turbopack: { root: __dirname },
   poweredByHeader: false,
   serverExternalPackages: ["@google-cloud/firestore", "@google-cloud/storage", "google-auth-library"],
-  headers: async () => [{ source: "/(.*)", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }, ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }])] }],
+  headers: async () => [{ source: "/(.*)", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin" }, ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }])] }, { source: "/:path(login|usage|people|videos/.*|api/.*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }],
 };
 export default config;

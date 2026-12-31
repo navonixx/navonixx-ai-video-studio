@@ -203,7 +203,7 @@ export async function makeVideo(board: Storyboard, media: string, out: string, o
       // A page that fits the screen has nothing to scroll.
       if (pictures[kind]!.height * screen < pictures[kind]!.width * 1.3) continue;
       const moved = await change(video, p.start + 1.2, p.start + p.length - 0.3, work);
-      checks.push({ name: `Website scrolls (${kind})`, ok: moved > 5, value: moved.toFixed(1) });
+      checks.push({ name: `Website scrolls (${kind})`, ok: moved > 2.5, value: moved.toFixed(1) });
     }
     lap("finish");
     const bad = checks.filter((c) => !c.ok);

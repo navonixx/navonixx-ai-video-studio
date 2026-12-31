@@ -9,7 +9,9 @@ import { captureSite } from "./engine/site.ts";
 import { sourceOfSite, sourceOfText, writeStoryboard, type Source } from "./engine/write.ts";
 import { load, save } from "./lib/files.ts";
 import { change } from "./lib/store.ts";
-import { count, type Video } from "./lib/videos.ts";
+import { giveBack } from "./lib/people.ts";
+import { bump } from "./lib/stats.ts";
+import { count, OWNER, type Video } from "./lib/videos.ts";
 
 /** Makes one video and stops. It gets only an id; everything else comes from the database. */
 const id = process.argv[2] ?? "";
@@ -64,11 +66,18 @@ try {
   await Promise.all([save(id, "video.mp4", made.video), save(id, "thumbnail.jpg", made.thumbnail), ...(made.subtitles ? [save(id, "subtitles.srt", made.subtitles)] : [])]);
   last = Infinity; // no late progress report may overwrite the result
   await change<Video>("videos", id, (v) => v && { ...v, status: "Ready", step: "Ready", progress: 100, version: v.version + 1, checks: made.checks, subtitles: Boolean(made.subtitles), usd: usd + voiceUsd, error: undefined, redraw: false, updatedAt: now() });
+  if (job.version === 0 && job.owner !== OWNER) await bump({ ready: 1 });
   console.log("ready", id, JSON.stringify(made.seconds));
 } catch (e) {
   last = Infinity;
   console.error("[worker]", id, e instanceof Error ? e.stack : e);
   await update({ status: "Failed", error: e instanceof UserError ? e.message : "Something went wrong on our side. Please try again." });
+  // A free video that never came into being doesn't count as used.
+  if (job.version === 0 && job.charged && job.owner !== OWNER) {
+    await giveBack(job.owner);
+    await update({ charged: false });
+    await bump({ failed: 1 });
+  }
   process.exitCode = e instanceof UserError ? 0 : 1;
 } finally {
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

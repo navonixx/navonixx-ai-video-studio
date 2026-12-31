@@ -3,7 +3,7 @@ import type { usage } from "../lib/videos.ts";
 import { useLive } from "./api.ts";
 
 export function UsagePage() {
-  const { data, error } = useLive<{ usage: Awaited<ReturnType<typeof usage>> }>("/api/videos", () => false);
+  const { data, error } = useLive<{ usage: Awaited<ReturnType<typeof usage>> }>("/api/admin", () => false);
   const u = data?.usage;
   const rows = u ? [["Videos today", u.today.videos, u.limits.perDay, (n: number) => String(n)], ["Videos this month", u.month.videos, u.limits.perMonth, (n: number) => String(n)], ["AI cost today", u.today.usd, u.limits.aiPerDay, (n: number) => `$${n.toFixed(2)}`]] as const : [];
   return (

@@ -60,9 +60,73 @@ export async function captureSite(raw: string, dir: string): Promise<SiteFacts> 
       });
       return page;
     };
+    // An empty page without network, only for looking at our own pictures.
+    const desk = await (await browser.createBrowserContext()).newPage();
+    /** How much of a picture is one flat colour from edge to edge, the longest such stretch, and the colour seen most. */
+    const look = (jpeg: Uint8Array) => desk.evaluate(async (data) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob());
+      const w = 72;
+      const h = Math.max(1, Math.round((img.height / img.width) * w));
+      const ctx = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d")!;
+      ctx.drawImage(img, 0, 0, w, h);
+      const { data: px } = ctx.getImageData(0, 0, w, h);
+      let flat = 0, run = 0, longest = 0;
+      const seen = new Map<number, [number, number, number, number]>();
+      for (let y = 0; y < h; y++) {
+        const low = [255, 255, 255], high = [0, 0, 0];
+        for (let x = 0; x < w; x++) {
+          const k = (y * w + x) * 4;
+          for (let c = 0; c < 3; c++) { low[c] = Math.min(low[c], px[k + c]); high[c] = Math.max(high[c], px[k + c]); }
+          const key = ((px[k] + 8) >> 4 << 10) | ((px[k + 1] + 8) >> 4 << 5) | (px[k + 2] + 8) >> 4;
+          const t = seen.get(key) ?? [0, 0, 0, 0];
+          t[0]++; t[1] += px[k]; t[2] += px[k + 1]; t[3] += px[k + 2];
+          seen.set(key, t);
+        }
+        if (Math.max(...high.map((v, c) => v - low[c])) < 14) { flat++; longest = Math.max(longest, ++run); } else run = 0;
+      }
+      // The same picture on 12 x 8 squares, to compare two screens.
+      const small = Object.assign(document.createElement("canvas"), { width: 12, height: 8 }).getContext("2d")!;
+      small.drawImage(ctx.canvas, 0, 0, 12, 8);
+      const tiny = [...small.getImageData(0, 0, 12, 8).data].filter((_, i) => i % 4 !== 3);
+      const top = [...seen.values()].sort((a, b) => b[0] - a[0])[0];
+      return { tiny, flat: flat / h, longest: (longest / w) * img.width, share: top[0] / (w * h), color: `#${top.slice(1).map((v) => Math.round(v / top[0]).toString(16).padStart(2, "0")).join("")}` };
+    }, Buffer.from(jpeg).toString("base64"));
+    const stack = (views: Uint8Array[]) => desk.evaluate(async (list) => {
+      const images = await Promise.all(list.map(async (d) => createImageBitmap(await (await fetch(`data:image/jpeg;base64,${d}`)).blob())));
+      const canvas = Object.assign(document.createElement("canvas"), { width: images[0].width, height: images.reduce((n, i) => n + i.height, 0) });
+      let y = 0;
+      for (const i of images) { canvas.getContext("2d")!.drawImage(i, 0, y); y += i.height; }
+      return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+    }, views.map((v) => Buffer.from(v).toString("base64")));
     const shot = async (page: Page, name: string, width: number, max: number) => {
+      const view = page.viewport()!;
       const full = await page.evaluate(() => document.documentElement.scrollHeight);
-      await page.screenshot({ path: path.join(dir, name) as `${string}.jpeg`, type: "jpeg", quality: 90, captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(full, max) } });
+      let picture: Uint8Array = await page.screenshot({ type: "jpeg", quality: 90, captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(full, max) } });
+      let seen = await look(picture);
+      // Pages that play while you scroll look empty in one long picture. Then: scroll like a visitor and keep the screens that show something.
+      if (full > view.height * 1.5 && seen.longest > view.height * view.deviceScaleFactor! * 0.55) {
+        const step = Math.max(view.height, (full - view.height) / 9);
+        const views: Uint8Array[] = [];
+        let before: number[] = [];
+        for (let y = 0; y <= full - view.height + 1 && views.length < Math.floor(max / view.height); y += step) {
+          await page.evaluate(async (to) => {
+            scrollTo({ top: to, behavior: "instant" });
+            await new Promise((f) => setTimeout(f, 650));
+            // A menu that stays on top belongs in the first screen only.
+            if (to > 0) for (const e of document.querySelectorAll<HTMLElement>("header,nav,[class*=header],[class*=nav]")) { const st = getComputedStyle(e); if ((st.position === "fixed" || st.position === "sticky") && e.offsetHeight < 200) e.style.visibility = "hidden"; }
+          }, Math.round(y));
+          const v = await page.screenshot({ type: "jpeg", quality: 92, captureBeyondViewport: false });
+          const l = await look(v);
+          const differs = before.length ? l.tiny.reduce((n, c, i) => n + Math.abs(c - before[i]), 0) / l.tiny.length : 255;
+          if (views.length && (l.flat > 0.5 || differs < 9)) continue;
+          views.push(v);
+          before = l.tiny;
+        }
+        picture = Buffer.from(await stack(views), "base64");
+        seen = await look(picture);
+      }
+      fs.writeFileSync(path.join(dir, name), picture);
+      return seen;
     };
     const phone = open(390, 844, 2, true).then((p) => shot(p, "phone.jpeg", 390, 2400));
     phone.catch(() => {}); // awaited below; the desktop visit may fail first
@@ -83,6 +147,12 @@ export async function captureSite(raw: string, dir: string): Promise<SiteFacts> 
           if (solid(c) && Math.max(r, g, b) - Math.min(r, g, b) > 70) count[hex(c)] = (count[hex(c)] ?? 0) + (c === s.backgroundColor ? 5 : 1);
         }
       }
+      // No coloured button: the colour used to stress words, for example gold on black.
+      if (!Object.keys(count).length) for (const e of [...document.querySelectorAll("h1,h2,h3,em,strong,span,small,p")].filter(seen).slice(0, 600)) {
+        const c = getComputedStyle(e).color;
+        const [r, g, b] = rgb(c);
+        if (solid(c) && Math.max(r, g, b) - Math.min(r, g, b) > 70) count[hex(c)] = (count[hex(c)] ?? 0) + 1;
+      }
       // What a visitor sees behind the first screen: often a wrapper's colour, not the one set on <body>.
       const votes: Record<string, number> = {};
       for (let x = 0.05; x < 1; x += 0.15) for (let y = 0.15; y < 1; y += 0.14) {
@@ -98,8 +168,10 @@ export async function captureSite(raw: string, dir: string): Promise<SiteFacts> 
         fonts: [...new Set(["h1", "body"].map((q) => document.querySelector(q)).filter((e) => e !== null).map((e) => tidy(getComputedStyle(e).fontFamily, 80)))],
       };
     });
-    await shot(page, "desktop.jpeg", 1440, 4200);
+    const seen = await shot(page, "desktop.jpeg", 1440, 4200);
     await phone;
+    // A colour that really covers much of the page says more than the styles, which can hide behind pictures.
+    if (seen.share > 0.2) facts.colors.background = seen.color;
     return { url: url.href, ...facts, downloaded: proxy.bytes };
   } finally {
     clearTimeout(kill);

@@ -1,12 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+export class ApiError extends Error {
+  needEmail: boolean;
+  constructor(message: string, needEmail = false) { super(message); this.needEmail = needEmail; }
+}
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(path, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) }).catch(() => null);
-  if (!r) throw new Error("Can't reach the server. Check your connection.");
-  if (r.status === 401) window.location.assign("/login");
+  if (!r) throw new ApiError("Can't reach the server. Check your connection.");
   const d = await r.json().catch(() => ({ error: "The server gave no usable answer" }));
-  if (!r.ok) throw new Error(d.error);
+  if (!r.ok) throw new ApiError(d.error, Boolean(d.needEmail));
   return d as T;
 }
 

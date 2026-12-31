@@ -5,3 +5,5 @@ export class TooLong extends UserError {}
 export function need(ok: unknown, message: string): asserts ok {
   if (!ok) throw new UserError(message);
 }
+/** The person can go on after giving an email address. */
+export class NeedEmail extends UserError {}
