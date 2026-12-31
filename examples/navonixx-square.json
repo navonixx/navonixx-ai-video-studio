@@ -1,0 +1,45 @@
+{
+  "title": "NavoNixx - 20 seconds",
+  "format": "square",
+  "duration": 15,
+  "voice": "navonixx",
+  "music": "soft",
+  "subtitles": true,
+  "colors": {
+    "background": "#f5f5f7",
+    "text": "#1d1d1f",
+    "accent": "#0055ea"
+  },
+  "scenes": [
+    {
+      "kind": "hook",
+      "kicker": "NavoNixx",
+      "headline": "We make you stand out.",
+      "narration": "Your business deserves to stand out."
+    },
+    {
+      "kind": "laptop",
+      "headline": "We design. We build.",
+      "scrollTo": 0.45,
+      "narration": "NavoNixx designs and builds custom websites and apps."
+    },
+    {
+      "kind": "cards",
+      "headline": "Everything your brand needs",
+      "items": [
+        "Website design",
+        "App development",
+        "Brand identity",
+        "Ad creatives"
+      ],
+      "narration": "Add branding, ad creatives, and AI chatbots that answer your customers."
+    },
+    {
+      "kind": "outro",
+      "headline": "Let's build something extraordinary.",
+      "button": "Start a project",
+      "address": "navonixx.com",
+      "narration": "Start your project at navonixx.com."
+    }
+  ]
+}

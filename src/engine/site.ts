@@ -1,0 +1,103 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import puppeteer, { type Page } from "puppeteer-core";
+import { need, UserError } from "./errors.ts";
+import { guardedProxy } from "./net.ts";
+
+export type SiteFacts = {
+  url: string; title: string; description: string; headings: string[]; actions: string[]; text: string;
+  colors: { background: string; text: string; accent: string | null }; fonts: string[];
+  /** Bytes the site sent us. */
+  downloaded: number;
+};
+
+export function publicUrl(raw: string) {
+  let url: URL;
+  try { url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { throw new UserError("That isn't a valid website address"); }
+  need(["http:", "https:"].includes(url.protocol) && !url.username && !url.password && !url.port, "Use a plain website address, for example https://example.com");
+  need(url.hostname.includes("."), "Use a public website address");
+  return url;
+}
+
+/** Opens the site as a visitor sees it. What comes back is untrusted text plus two pictures; nothing from it is ever run again. */
+export async function captureSite(raw: string, dir: string): Promise<SiteFacts> {
+  const url = publicUrl(raw);
+  const proxy = await guardedProxy();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nvs-site-"));
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROME_PATH, headless: true, userDataDir: profile, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: os.tmpdir(), TMP: os.tmpdir(), HOME: profile },
+    // "<-loopback>" sends even localhost through the proxy, which refuses it.
+    args: [`--proxy-server=${proxy.url}`, "--proxy-bypass-list=<-loopback>", "--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--mute-audio", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--disable-background-timer-throttling", "--no-first-run", "--disable-extensions"],
+  });
+  const kill = setTimeout(() => void browser.close(), 75_000);
+  try {
+    const open = async (width: number, height: number, scale: number, mobile: boolean) => {
+      // A context of its own: two visits never share cookies or a connection.
+      const page = await (await browser.createBrowserContext()).newPage();
+      const cdp = await page.createCDPSession();
+      await cdp.send("Browser.setDownloadBehavior", { behavior: "deny" });
+      // Films and sound aren't needed for a still picture and would use up the download limit.
+      await page.setCacheEnabled(false);
+      await page.setRequestInterception(true);
+      page.on("request", (q) => void (q.resourceType() === "media" ? q.abort() : q.continue()).catch(() => {}));
+      page.on("dialog", (d) => void d.dismiss().catch(() => {}));
+      await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+      await page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile });
+      // Some sites never finish loading (a video, a chat widget), so "load" is waited for only a while.
+      const loaded = page.waitForFunction(() => document.readyState === "complete", { timeout: 15_000 }).catch(() => {});
+      const r = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch((e: Error) => { if (process.env.DEBUG) console.error("[site]", e.message, proxy.refused); return null; });
+      need(!proxy.refused.includes(`${url.hostname}:${url.protocol === "http:" ? 80 : 443}`) && !proxy.refused.includes(url.hostname) && !proxy.refused.includes(url.host), "That address isn't a public website");
+      need(r, proxy.full ? "The website is too heavy to open" : "The website didn't answer");
+      need(r.ok(), `The website answered with an error (${r.status()})`);
+      await loaded;
+      // Many pages only show a section after it was scrolled to.
+      await page.evaluate(async () => {
+        const end = Math.min(document.documentElement.scrollHeight, 9000);
+        for (let y = 0; y < end; y += 500) { scrollTo(0, y); await new Promise((f) => setTimeout(f, 90)); }
+        scrollTo(0, 0);
+        await new Promise((f) => setTimeout(f, 700));
+      });
+      return page;
+    };
+    const shot = async (page: Page, name: string, width: number, max: number) => {
+      const full = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.screenshot({ path: path.join(dir, name) as `${string}.jpeg`, type: "jpeg", quality: 90, captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(full, max) } });
+    };
+    const phone = open(390, 844, 2, true).then((p) => shot(p, "phone.jpeg", 390, 2400));
+    phone.catch(() => {}); // awaited below; the desktop visit may fail first
+    const page = await open(1440, 900, 1.25, false);
+    const facts = await page.evaluate(() => {
+      const tidy = (s: string | null | undefined, n: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+      const seen = (e: Element) => { const b = e.getBoundingClientRect(); return b.width > 4 && b.height > 4 && getComputedStyle(e).visibility !== "hidden"; };
+      const list = (q: string, n: number, len: number) => [...new Set([...document.querySelectorAll<HTMLElement>(q)].filter(seen).map((e) => tidy(e.innerText, len)).filter((t) => t.length > 2))].slice(0, n);
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = "#0000"; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+      const hex = (c: string) => `#${rgb(c).slice(0, 3).map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+      const solid = (c: string) => rgb(c)[3] > 200;
+      const count: Record<string, number> = {};
+      for (const e of [...document.querySelectorAll("a,button,[class*=btn],[class*=button]")].filter(seen).slice(0, 300)) {
+        const s = getComputedStyle(e);
+        for (const c of [s.backgroundColor, s.color]) {
+          const [r, g, b] = rgb(c);
+          if (solid(c) && Math.max(r, g, b) - Math.min(r, g, b) > 70) count[hex(c)] = (count[hex(c)] ?? 0) + (c === s.backgroundColor ? 5 : 1);
+        }
+      }
+      const back = [document.body, document.documentElement].map((e) => getComputedStyle(e).backgroundColor).find(solid) ?? "#ffffff";
+      return {
+        title: tidy(document.title, 160), description: tidy(document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content, 400),
+        headings: list("h1,h2,h3", 24, 120), actions: list("a[class*=btn],a[class*=button],button", 12, 40), text: tidy(document.body.innerText, 6000),
+        colors: { background: hex(back), text: hex(getComputedStyle(document.body).color), accent: Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null },
+        fonts: [...new Set(["h1", "body"].map((q) => document.querySelector(q)).filter((e) => e !== null).map((e) => tidy(getComputedStyle(e).fontFamily, 80)))],
+      };
+    });
+    await shot(page, "desktop.jpeg", 1440, 4200);
+    await phone;
+    return { url: url.href, ...facts, downloaded: proxy.bytes };
+  } finally {
+    clearTimeout(kill);
+    await browser.close().catch(() => {});
+    proxy.close();
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
